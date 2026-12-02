@@ -28,6 +28,7 @@ main :: proc() {
 
 @(private = "file")
 distance :: proc(program: []u8) -> int {
+	// Brain farted a little bit.
 	wp_curr := wp[1:]
 
 	distance := 0
