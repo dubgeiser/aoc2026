@@ -12,11 +12,16 @@ main :: proc() {
 	defer vmem.arena_destroy(&arena)
 	arena_alloc := vmem.arena_allocator(&arena)
 
+	// For part 2, before `lines` gets consumed by `strings.split_lines_iterator`
+	line, _ := strings.replace_all(lines, "\n", "", allocator = arena_alloc)
+
 	total := 0
 	for l in strings.split_lines_iterator(&lines) {
 		total += smallest_period(l, arena_alloc)
 	}
 	fmt.println(total)
+
+	fmt.println(smallest_period(line, arena_alloc))
 }
 
 @(private = "file")
