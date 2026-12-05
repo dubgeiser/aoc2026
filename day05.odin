@@ -2,6 +2,7 @@ package main
 
 import "core:container/queue"
 import "core:fmt"
+import "core:math"
 import vmem "core:mem/virtual"
 import "core:slice"
 import "core:strconv"
@@ -72,9 +73,7 @@ main :: proc() {
 		if !slice.contains(unique_results[:], display) do append(&unique_results, display)
 	}
 
-	sum := 0
-	for n in unique_results do sum += n
-	fmt.println(sum)
+	fmt.println(math.sum(unique_results[:]))
 
 	// --[ Part 2
 	// Of course, generating all possible button presses isn't going to cut it :)
@@ -92,9 +91,7 @@ main :: proc() {
 		}
 	}
 
-	sum = 0
-	for n in unique_results do sum += n
-	fmt.println(sum)
+	fmt.println(math.sum(unique_results[:]))
 }
 
 @(private = "file")
