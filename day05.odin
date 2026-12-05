@@ -1,5 +1,6 @@
 package main
 
+import "core:container/queue"
 import "core:fmt"
 import vmem "core:mem/virtual"
 import "core:slice"
@@ -72,6 +73,26 @@ main :: proc() {
 	}
 
 	sum := 0
+	for n in unique_results do sum += n
+	fmt.println(sum)
+
+	// --[ Part 2
+	// Of course, generating all possible button presses isn't going to cut it :)
+	// BFS; start at 0, see which buttons (neighbours) generate a valid display, uncle := "Bob"?
+	clear(&unique_results)
+	q: queue.Queue(int)
+	queue.init(&q, allocator = arena_alloc)
+	queue.enqueue(&q, 0)
+	for queue.len(q) > 0 {
+		display := queue.dequeue(&q)
+		if !slice.contains(unique_results[:], display) do append(&unique_results, display)
+		for b in buttons {
+			result := button_press(b, display)
+			if result <= 9999 && !slice.contains(unique_results[:], result) do queue.enqueue(&q, result)
+		}
+	}
+
+	sum = 0
 	for n in unique_results do sum += n
 	fmt.println(sum)
 }
