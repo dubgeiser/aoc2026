@@ -1,8 +1,11 @@
 package input
 
+import "core:strings"
 import vmem "core:mem/virtual"
 import "core:os"
 
+// Read a file in memory.
+// Performs a raw read, no trimming or other alterations on the file content.
 read :: proc(fn := "") -> ([]u8, vmem.Arena) {
 	arena: vmem.Arena
 	err_alloc := vmem.arena_init_growing(&arena)
@@ -17,9 +20,11 @@ read :: proc(fn := "") -> ([]u8, vmem.Arena) {
 	return content, arena
 }
 
+// Read a file into a string.
+// Removes leading and trailing whitespace.
 read_string :: proc(fn := "") -> (string, vmem.Arena) {
 	content, arena := read(fn)
-	return string(content), arena
+	return strings.trim_space(string(content)), arena
 }
 
 // Return a file handle for a given file name, or STDIN if no name given.
