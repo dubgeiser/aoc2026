@@ -10,14 +10,14 @@ import "core:strings"
 
 import "aoc/input"
 
-Adjency_List :: map[int][dynamic]int
+Adjacency_List :: map[int][dynamic]int
 
 main :: proc() {
 	lines, arena := input.read_string()
 	defer vmem.arena_destroy(&arena)
 	arena_alloc := vmem.arena_allocator(&arena)
 
-	adj := make(Adjency_List, allocator = arena_alloc)
+	adj := make(Adjacency_List, allocator = arena_alloc)
 	for l in strings.split_lines_iterator(&lines) {
 		parts := strings.split(l, "-")
 		src := strconv.parse_int(parts[0]) or_else -1
@@ -50,7 +50,7 @@ main :: proc() {
 	fmt.println(center)
 }
 
-add_neighbor :: proc(adj: ^Adjency_List, src, dst: int) {
+add_neighbor :: proc(adj: ^Adjacency_List, src, dst: int) {
 	nbs, exists := adj^[src]
 	if !exists do nbs = [dynamic]int{}
 	if !slice.contains(nbs[:], dst) {
@@ -59,7 +59,7 @@ add_neighbor :: proc(adj: ^Adjency_List, src, dst: int) {
 	}
 }
 
-bfs :: proc(adj: Adjency_List, start: int, alloc: mem.Allocator) -> map[int]int {
+bfs :: proc(adj: Adjacency_List, start: int, alloc: mem.Allocator) -> map[int]int {
 	distances := make(map[int]int, allocator = alloc)
 	q: queue.Queue(int)
 	queue.init(&q, allocator = alloc)
