@@ -12,7 +12,7 @@ import "core:strings"
 
 import "aoc/input"
 
-@(private="file")
+@(private = "file")
 Adjacency_List :: map[int][dynamic]int
 Pos :: struct {
 	x, y: int,
@@ -90,7 +90,7 @@ main :: proc() {
 	}
 
 	// This finds 9 candidates that I don't know how to reduce yet.
-	// Just try them all and see ¯\_(ツ)_/¯ 
+	// Just try them all and see ¯\_(ツ)_/¯
 	// 39,35 X
 	// 40,36 X
 	// 41,37 <-- FOUND IT!
@@ -100,15 +100,31 @@ main :: proc() {
 	// 45,41
 	// 46,42 X
 	// 47,43 X
+	//
+	// print_candidates(find_candidates(2026, anchors, id2distances, arena_alloc))
+
+	// Let's try finding all the anchors first...
+	// for id, _ in adj {
+	// 	c := find_candidates(id, anchors, id2distances, arena_alloc)
+	// 	if len(c) == 1 do anchors[id] = c[0]
+	// }
+	// Trying all id's takes almost a minute to come up with a result, but it _does_ come up with _one_ solution
+	// Let's reduce to some special cases (I already tried the corners, they yield more than 1 candidate...
+	// But sides seems interesting... 
+	for id, nb in adj {
+		if len(nb) != 3 do continue
+		c := find_candidates(id, anchors, id2distances, arena_alloc)
+		if len(c) == 1 do anchors[id] = c[0]
+	}
 	print_candidates(find_candidates(2026, anchors, id2distances, arena_alloc))
 }
 
-@(private="file")
+@(private = "file")
 print_candidates :: proc(candidates: []Pos) {
 	for each in candidates do fmt.printf("%d,%d\n", each.x, each.y)
 }
 
-@(private="file")
+@(private = "file")
 add_neighbor :: proc(adj: ^Adjacency_List, src, dst: int) {
 	nbs, exists := adj^[src]
 	if !exists do nbs = [dynamic]int{}
@@ -118,7 +134,7 @@ add_neighbor :: proc(adj: ^Adjacency_List, src, dst: int) {
 	}
 }
 
-@(private="file")
+@(private = "file")
 bfs :: proc(adj: Adjacency_List, start: int, alloc: mem.Allocator) -> map[int]int {
 	distances := make(map[int]int, allocator = alloc)
 	q: queue.Queue(int)
@@ -144,31 +160,26 @@ bfs :: proc(adj: Adjacency_List, start: int, alloc: mem.Allocator) -> map[int]in
 	return distances
 }
 
-@(private="file")
+@(private = "file")
 find_candidates :: proc(
 	id: int,
 	anchors: map[int]Pos,
 	dmap: Distance_Map,
 	allocator: mem.Allocator,
 ) -> []Pos {
+
 	candidates := make([dynamic]Pos, allocator = allocator)
 	xx, yy := anchors[1].x, anchors[1].y
 	d := dmap[1][id]
-	for x in xx - d ..= xx + d {
-		for y in yy - d ..= yy + d {
-			valid := true
-			for i, pos in anchors {
-				valid = valid && manhattan({x,y}, pos) == dmap[i][id]
-			}
-			if valid {
-				append(&candidates, {x, y})
-			}
-		}
+	for x in xx - d ..= xx + d do for y in yy - d ..= yy + d {
+		valid := true
+		for i, pos in anchors do valid = valid && manhattan({x, y}, pos) == dmap[i][id]
+		if valid do append(&candidates, {x, y})
 	}
 	return candidates[:]
 }
 
-@(private="file")
+@(private = "file")
 manhattan :: proc(a, b: Pos) -> int {
 	return math.abs(a.x - b.x) + math.abs(a.y - b.y)
 }
