@@ -6,7 +6,8 @@ import vmem "core:mem/virtual"
 import "aoc/input"
 
 main :: proc() {
-	content, arena := input.read()
+	// Read last EOL, so we don't need to append separately
+	content, arena := input.read(trim = false)
 	defer vmem.arena_destroy(&arena)
 	arena_alloc := vmem.arena_allocator(&arena)
 
