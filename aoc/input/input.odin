@@ -1,5 +1,6 @@
 package input
 
+import "core:mem"
 import vmem "core:mem/virtual"
 import "core:os"
 import "core:strings"
@@ -30,6 +31,30 @@ read :: proc(fn := "", trim := true) -> ([]u8, vmem.Arena) {
 read_string :: proc(fn := "") -> (string, vmem.Arena) {
 	content, arena := read(fn, trim = true)
 	return string(content), arena
+}
+
+// Parse a given string and return all the ints found.
+// Use the passed memory allocator to create the list of integers.
+parse_ints :: proc(s: string, alloc: mem.Allocator) -> [dynamic]int {
+	ints := make([dynamic]int, allocator = alloc)
+	i := 0
+	for i < len(s) {
+		is_digit := s[i] >= '0' && s[i] <= '9'
+		is_minus := s[i] == '-'
+		if is_minus && i + 1 < len(s) do is_digit = s[i + 1] >= '0' && s[i + 1] <= '9'
+		if is_minus do i += 1
+
+		if !is_digit {
+			i += 1
+			continue
+		}
+
+		n := 0
+		for ; i < len(s) && s[i] >= '0' && s[i] <= '9'; i += 1 do n = n * 10 + int(s[i] - '0')
+		if is_minus do n = -n
+		append(&ints, n)
+	}
+	return ints
 }
 
 // Return a file handle for a given file name, or STDIN if no name given.
