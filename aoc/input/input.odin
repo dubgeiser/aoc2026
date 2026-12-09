@@ -1,5 +1,6 @@
 package input
 
+import "core:bytes"
 import "core:mem"
 import vmem "core:mem/virtual"
 import "core:os"
@@ -31,6 +32,12 @@ read :: proc(fn := "", trim := true) -> ([]u8, vmem.Arena) {
 read_string :: proc(fn := "") -> (string, vmem.Arena) {
 	content, arena := read(fn, trim = true)
 	return string(content), arena
+}
+
+// Read the input as a rectangular grid of bytes
+read_grid :: proc(fn := "") -> ([][]u8, vmem.Arena) {
+	content, arena := read(fn, trim = true)
+	return bytes.split(content, []u8{'\n'}, allocator = vmem.arena_allocator(&arena)), arena
 }
 
 // Parse a given string and return all the ints found.
