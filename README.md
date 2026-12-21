@@ -12,6 +12,12 @@ Hung over and a lot of time was spent on `aoc/combinatory/selection.odin` for so
 Still, I'm thinking the `all_combinations` will come in handy again some time in the future.
 Might be interesting to implement this as an iterator?
 
+## Day 8
+Part 1 was fine to generate, part 2 took me a really long time to get my head
+around, I was giving up, until I "saw" Gauss (at least I think it was Gauss, I
+haven't looked it up), this gave me the initial spark to be able to keep on
+digging.
+
 ## Day 10
 While part 1 was pretty straightforward BFS, part 2 was smacking me down considerably.
 Got there in the end, by BFS and reducing memory footprint, but still minutes and gigs of RAM were needed.
