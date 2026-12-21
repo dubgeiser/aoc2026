@@ -12,6 +12,11 @@ Hung over and a lot of time was spent on `aoc/combinatory/selection.odin` for so
 Still, I'm thinking the `all_combinations` will come in handy again some time in the future.
 Might be interesting to implement this as an iterator?
 
+## Day 10
+While part 1 was pretty straightforward BFS, part 2 was smacking me down considerably.
+Got there in the end, by BFS and reducing memory footprint, but still minutes and gigs of RAM were needed.
+For part 2, I think it'll be worth investigating things like A* with manhattan distance as heuristic, or maybe there's something to be done with storing the shortest paths for each robot in part 1 and then that can be used to apply some heuristics?  (for instance: we know that the minimum amount of steps needed for all robots to arrive will be the largest number of steps of the robots.
+
 ## Day 11
 I think that some of the `Range` code could be fairly reusable for AoC...
 ### Part 1
