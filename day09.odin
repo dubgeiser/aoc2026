@@ -73,6 +73,7 @@ import "aoc/input"
 
 // u8 is big enough to represent the state of a tile
 Grid :: [][]u8
+
 @(private = "file")
 Pos :: [2]int // To put on the queue
 
@@ -129,6 +130,14 @@ single_candidate :: proc(candidates: u8) -> (Shape, bool) {
 	return {}, false
 }
 
+// Return the count of the given candidates
+// ! Do not pass an obstacle!
+candidate_count :: proc(candidates: u8) -> int {
+	count := 0
+	for i in 0 ..< SHAPE_COUNT do if candidates & shape_bit(Shape(i)) != 0 do count += 1
+	return count
+}
+
 // Takes a char and returns its state representation, i.e. the decimal of the
 // binary number that has a `1` at the position for that shape.
 char_candidates :: proc(ch: u8) -> u8 {
@@ -180,11 +189,223 @@ main :: proc() {
 	defer vmem.arena_destroy(&arena)
 	alloc := vmem.arena_allocator(&arena)
 
-	g := mkgrid(bytes.split(content, []u8{'\n'}, allocator = alloc), allocator = alloc)
+	g_orig := bytes.split(content, []u8{'\n'}, allocator = alloc)
+	g := mkgrid(g_orig, allocator = alloc)
+	R, C := len(g), len(g[0])
+
+	// In part 1, 0 candidates in the grid meant that it was an obstacle.
+	// For part 2 we need to be able to distinguish between an obstacle and
+	// candidates that are completely pruned.
+	is_obstacle := mkobstacles(g, alloc)
+
 	set_corners(g)
-	reduce_candidates(g)
-	fill_unknowns(g)
+	reduce_candidates(g, is_obstacle)
+	fill_unknowns(g, is_obstacle)
 	fmt.println(cost(g))
+
+	// --[ Part 2
+	g = mkgrid(g_orig, allocator = alloc)
+	set_corners(g)
+	reduce_candidates(g, is_obstacle)
+	fill_unknowns(g, is_obstacle)
+	if !solve(g, is_obstacle, alloc) do fmt.eprintln("No solution")
+	else do fmt.println(cost(g))
+}
+
+mkobstacles :: proc(g: Grid, allocator: mem.Allocator) -> [][]bool {
+	R, C := len(g), len(g[0])
+	obstacles := make([][]bool, R, allocator = allocator)
+	for r in 0 ..< R do obstacles[r] = make([]bool, C, allocator = allocator)
+	for r in 0 ..< R do for c in 0 ..< C do obstacles[r][c] = g[r][c] == 0
+	return obstacles
+}
+
+is_full_loop :: proc(g: Grid, is_obstacle: [][]bool) -> bool {
+	R, C := len(g), len(g[0])
+
+	start: Pos
+	active_count := 0
+
+	// Ensure every active tile is solved.
+	for r in 0 ..< R do for c in 0 ..< C {
+		if is_obstacle[r][c] do continue
+		if _, ok := single_candidate(g[r][c]); !ok do return false
+		if active_count == 0 do start = {r, c}
+		active_count += 1
+	}
+
+	if active_count == 0 do return false
+
+	// Start by following the first opening of the starting tile.
+	start_shape, _ := single_candidate(g[start[0]][start[1]])
+	openings := SHAPE_OPENINGS[start_shape]
+	first_dir := -1
+	for i in 0 ..< 4 {
+		if openings & D_BITS[i] != 0 {
+			first_dir = i
+			break
+		}
+	}
+	if first_dir == -1 do return false
+
+	curr := start + D[first_dir]
+	came_from := opposite(D_BITS[first_dir])
+	visited_count := 1
+
+	for curr != start {
+		r, c := curr[0], curr[1]
+		if r < 0 || r >= R || c < 0 || c >= C do return false
+		if is_obstacle[r][c] do return false
+
+		s, ok := single_candidate(g[r][c])
+		if !ok do return false
+
+		openings = SHAPE_OPENINGS[s]
+
+		// The current tile must connect back to the previous tile.
+		if openings & came_from == 0 do return false
+
+		// Find its other opening.
+		next_dir := -1
+		for i in 0 ..< 4 {
+			if D_BITS[i] != came_from && openings & D_BITS[i] != 0 {
+				next_dir = i
+				break
+			}
+		}
+		if next_dir == -1 do return false
+
+		next := curr + D[next_dir]
+		nr, nc := next[0], next[1]
+		if nr < 0 || nr >= R || nc < 0 || nc >= C || is_obstacle[r][c] do return false
+
+		// Check that the next tile connects back to this one.
+		ns, next_ok := single_candidate(g[nr][nc])
+		if !next_ok do return false
+		if SHAPE_OPENINGS[ns] & opposite(D_BITS[next_dir]) == 0 do return false
+
+		curr = next
+		came_from = opposite(D_BITS[next_dir])
+		visited_count += 1
+
+		// Prevent an invalid traversal from going on indefinitely.
+		if visited_count > active_count do return false
+	}
+
+	return visited_count == active_count
+}
+
+// Find where x belongs to by following its parent until it reaches a self-pointing node: that is the 
+find :: proc(parent: []int, x: int) -> int {
+	x := x
+	for parent[x] != x {
+		parent[x] = parent[parent[x]]
+		x = parent[x]
+	}
+	return x
+}
+
+// Joins a and b. If they were already connected, returns the size of the loop
+// that was closed, otherwise 0.
+link :: proc(parent, size: []int, a, b: int) -> int {
+	ra, rb := find(parent, a), find(parent, b)
+	if ra == rb do return size[ra]
+	if size[ra] < size[rb] do ra, rb = rb, ra
+	parent[rb] = ra
+	size[ra] += size[rb]
+	return 0
+}
+
+// True if a solved tile at (r, c) opens towards `dir`.
+opens_to :: proc(g: Grid, r, c: int, dir: u8) -> bool {
+	s, ok := single_candidate(g[r][c])
+	return ok && SHAPE_OPENINGS[s] & dir != 0
+}
+
+// Does the grid have a loop that isn't using all the tiles.
+// i.e. the path of the loop doesn't include the given count of tiles that are known.
+// See "disjoint-set" / "union-find":
+// A fixed tile is a node and a connection between 2 neighboring tiles is an edge.
+// The tiles that are connected form a path.
+//   - parent[i] points from i to its 'end'
+//   - size[i] store how many tiles in that path
+// Initially every tile is its own end.
+has_premature_cycle :: proc(
+	g: Grid,
+	is_obstacle: [][]bool,
+	active_count: int,
+	allocator: mem.Allocator,
+) -> bool {
+	R, C := len(g), len(g[0])
+	parent := make([]int, R * C, allocator = allocator)
+	size := make([]int, R * C, allocator = allocator)
+	defer delete(parent, allocator)
+	defer delete(size, allocator)
+	for i in 0 ..< R * C {
+		parent[i] = i
+		size[i] = 1
+	}
+	for r in 0 ..< R do for c in 0 ..< C {
+		if is_obstacle[r][c] do continue
+		a := r * C + c
+		// Only look right and down so each edge is added once
+		if c + 1 < C && opens_to(g, r, c, RIGHT) && opens_to(g, r, c + 1, LEFT) {
+			if loop := link(parent, size, a, a + 1); loop != 0 && loop != active_count do return true
+		}
+		if r + 1 < R && opens_to(g, r, c, DOWN) && opens_to(g, r + 1, c, UP) {
+			if loop := link(parent, size, a, a + C); loop != 0 && loop != active_count do return true
+		}
+	}
+	return false
+}
+
+solve :: proc(g: Grid, is_obstacle: [][]bool, allocator: mem.Allocator) -> bool {
+	R, C := len(g), len(g[0])
+
+	// Find tile with fewest remaining candidates
+	active_count := 0
+	best_r, best_c := -1, -1
+	best_count := SHAPE_COUNT + 1
+	for r in 0 ..< R do for c in 0 ..< C {
+		if is_obstacle[r][c] do continue
+		active_count += 1
+		n := candidate_count(g[r][c])
+		if n == 0 do return false // contradiction
+
+		if n > 1 && n < best_count {
+			best_count = n
+			best_r, best_c = r, c
+		}
+	}
+
+	// Reject loops that do not use all tiles
+	if has_premature_cycle(g, is_obstacle, active_count, allocator) do return false
+
+	// every tile solved, is it a full loop?
+	if best_r == -1 do return is_full_loop(g, is_obstacle)
+
+	// Try each remaining candidate
+	candidates := g[best_r][best_c]
+	for i in 0 ..< SHAPE_COUNT {
+		candidate := shape_bit(Shape(i))
+		if candidates & candidate == 0 do continue
+
+		// branch out to see if this candidate yields a solution
+		branch := cpgrid(g)
+		branch[best_r][best_c] = candidate
+
+		if fill_unknowns(branch, is_obstacle, {best_r, best_c}) &&
+		   solve(branch, is_obstacle, allocator) {
+			mvgrid(g, branch)
+			for r in 0 ..< R do delete(branch[r])
+			delete(branch)
+			return true
+		}
+		for r in 0 ..< R do delete(branch[r])
+		delete(branch)
+	}
+	// No solution
+	return false
 }
 
 set_corners :: proc(g: Grid) {
@@ -195,15 +416,15 @@ set_corners :: proc(g: Grid) {
 	g[R - 1][C - 1] = char_candidates('J')
 }
 
-reduce_candidates :: proc(g: Grid) {
+reduce_candidates :: proc(g: Grid, is_obstacle: [][]bool) {
 	R, C := len(g), len(g[0])
 	for r in 0 ..< R do for c in 0 ..< C {
-		if g[r][c] == 0 do continue
+		if is_obstacle[r][c] do continue
 		pruned := g[r][c]
 		for i in 0 ..< len(D) {
 			d, du8 := D[i], D_BITS[i]
 			rr, cc := r + d[0], c + d[1]
-			if rr < 0 || rr >= R || cc < 0 || cc >= C || g[rr][cc] == 0 {
+			if rr < 0 || rr >= R || cc < 0 || cc >= C || is_obstacle[rr][cc] {
 				pruned = prune_blocked(pruned, du8)
 			}
 		}
@@ -223,12 +444,19 @@ prune_blocked :: proc(candidates: u8, direction: u8) -> u8 {
 	return pruned
 }
 
-fill_unknowns :: proc(g: Grid) {
+// If `from` is given, it'll put only that element on the queue
+fill_unknowns :: proc(g: Grid, is_obstacle: [][]bool, from: Maybe(Pos) = nil) -> bool {
+	R, C := len(g), len(g[0])
 	q: queue.Queue(Pos)
 	queue.init(&q)
 	defer queue.destroy(&q)
-	R, C := len(g), len(g[0])
-	for r in 0 ..< R do for c in 0 ..< C do if g[r][c] != 0 do queue.enqueue(&q, {r, c})
+	if start, ok := from.?; ok {
+		if !is_obstacle[start[0]][start[1]] do queue.enqueue(&q, start)
+	} else {
+		for r in 0 ..< R do for c in 0 ..< C {
+			if !is_obstacle[r][c] do queue.enqueue(&q, {r, c})
+		}
+	}
 	for queue.len(q) > 0 {
 		curr_pos := queue.dequeue(&q)
 		curr_tile := g[curr_pos[0]][curr_pos[1]]
@@ -236,15 +464,19 @@ fill_unknowns :: proc(g: Grid) {
 			nb_pos := curr_pos + D[i]
 			r, c := nb_pos[0], nb_pos[1]
 			if r < 0 || r >= R || c < 0 || c >= C do continue
-			if g[r][c] == 0 do continue
+			if is_obstacle[r][c] do continue
+
 			pruned := prune_candidates(curr_tile, D_BITS[i], g[r][c])
-			// state changed, put it on the queue
+
+			// queue changed, non contradicting candidates
 			if pruned != g[r][c] {
+				if pruned == 0 do return false
 				g[r][c] = pruned
 				queue.enqueue(&q, nb_pos)
 			}
 		}
 	}
+	return true
 }
 
 // Given a state, prune the candidates of the neighbor to the `toward_nb`.
@@ -276,9 +508,24 @@ prune_candidates :: proc(curr, toward_nb, nb: u8) -> u8 {
 mkgrid :: proc(g_orig: [][]u8, allocator: mem.Allocator) -> Grid {
 	R, C := len(g_orig), len(g_orig[0])
 	g := make(Grid, R, allocator = allocator)
-	for i in 0 ..< R do g[i] = make([]u8, C, allocator = allocator)
+	for r in 0 ..< R do g[r] = make([]u8, C, allocator = allocator)
 	for r in 0 ..< R do for c in 0 ..< C do g[r][c] = char_candidates(g_orig[r][c])
 	return g
+}
+
+cpgrid :: proc(g: Grid) -> Grid {
+	R := len(g)
+	cp := make(Grid, R)
+	for r in 0 ..< R {
+		cp[r] = make([]u8, len(g[r]))
+		for c in 0 ..< len(g[r]) do cp[r][c] = g[r][c]
+	}
+	return cp
+}
+
+mvgrid :: proc(dst, src: Grid) {
+	R, C := len(dst), len(dst[0])
+	for r in 0 ..< R do for c in 0 ..< C do dst[r][c] = src[r][c]
 }
 
 tile_cost :: proc(candidates: u8, r, c: int) -> int {
