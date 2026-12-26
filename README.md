@@ -18,6 +18,12 @@ around, I was giving up, until I "saw" Gauss (at least I think it was Gauss, I
 haven't looked it up), this gave me the initial spark to be able to keep on
 digging.
 
+## Day 9
+Part 1 was reasonably easy.
+Part 2 blew my mind and a basic solution (after fixing numerous bugs due to the fact that I couldn't differentiate between an obstacle and a pruning that had exhausted all possible candidates), i.e. recurse and when `fill_unknown` found a solution, test it with bfs that it was a loop, did not yield anything after almost an hour of running... Tried some more stuff, but couldn't find any decent optimizations.
+That is until I saw https://www.youtube.com/watch?v=-VUy2v2QUZo
+There's still room for optimization, I feel; when creating a branch, I just copy the grid and destroy the branch afterwards... we could probably use a stack there (maybe double buffering?).
+
 ## Day 10
 While part 1 was pretty straightforward BFS, part 2 was smacking me down considerably.
 Got there in the end, by BFS and reducing memory footprint, but still minutes and gigs of RAM were needed.
